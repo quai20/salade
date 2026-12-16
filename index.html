@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f6f2" />
+    <title>Rally — Badminton tournament manager</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Accueil Salade">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>Salade<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-right">
+          <span class="season-label"><span class="live-dot"></span> Salade en cours</span>
+          <button class="button button-quiet" id="restart-button" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 9a6.5 6.5 0 1 1 1.8 5.2M3.5 9V4.5M3.5 9H8" /></svg>
+            Nouvelle salade
+          </button>
+          <button class="button button-quiet" id="export-button" type="button" disabled>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M4 13.75v2.5c0 .55.45 1 1 1h10c.55 0 1-.45 1-1v-2.5" /></svg>
+            Export classement
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="page-title">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> ASCIG BADMINTON</div>
+            <h1 id="page-title">Grecque, Niçoise, Cesar, ....<br /><span>Tout le monde à table !</span></h1>            
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="shuttle">
+              <span class="shuttle-head"></span><span class="shuttle-skirt"></span>
+              <span class="shuttle-feather feather-one"></span><span class="shuttle-feather feather-two"></span>
+              <span class="shuttle-feather feather-three"></span><span class="shuttle-feather feather-four"></span>
+            </div>
+            <span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✳</span>            
+          </div>
+          <div class="hero-bottom">
+            <div class="hero-stat"><span class="stat-number" id="hero-player-count">00</span><span>joueurs</span></div>
+            <span class="hero-divider"></span>
+            <div class="hero-stat"><span class="stat-number" id="hero-round-count">00</span><span>tours joués</span></div>
+          </div>
+        </section>
+
+        <section class="dashboard" aria-label="Tournament dashboard">
+          <aside class="players-panel panel">
+            <div class="panel-heading">
+              <div>                
+                <h2>Players <span class="count-pill" id="player-count">0</span></h2>
+              </div>
+              <button class="icon-button" id="add-player-open" type="button" aria-label="Ajouter un joueur" title="Ajouter un joueur">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+              </button>
+            </div>
+            <div class="player-list-header"><span>PLAYER</span><span>LEVEL / POINTS</span></div>
+            <div class="player-list" id="player-list"></div>
+            <button class="add-player-row" id="add-player-row" type="button">
+              <span class="add-player-plus">+</span> Ajouter
+            </button>            
+          </aside>
+
+          <section class="matches-panel panel" aria-labelledby="matches-title">
+            <div class="panel-heading matches-heading">
+              <div>                
+                <h2 id="matches-title">Let's play</h2>
+              </div>
+              <span class="round-badge" id="round-badge">PRÊT À JOUER</span>
+            </div>
+            <div class="matches-content" id="matches-content"></div>
+            <div class="round-footer" id="round-footer">
+              <span class="round-hint" id="round-hint">Ajoutez au moins 2 joueurs pour commencer.</span>
+              <button class="button button-primary" id="new-round-button" type="button" disabled>
+                Démarrer le premier tour <span class="button-arrow">↗</span>
+              </button>
+            </div>
+          </section>
+        </section>
+        <footer class="page-footer"><span>FAIT AVEC AMOUR</span><span>SALADE <span class="footer-dot">●</span> À VOUS DE JOUER</span></footer>
+      </main>
+    </div>
+
+    <dialog class="modal" id="player-dialog">
+      <form id="player-form" method="dialog">
+        <button class="modal-close" type="button" data-close-player aria-label="Fermer">×</button>
+        <div class="section-kicker">COMPLÉTEZ L’ÉQUIPE</div>
+        <h2>Ajouter un joueur</h2>
+        <p class="modal-intro">Les beaux matchs commencent avec une belle équipe.</p>
+        <label class="field-label" for="player-name">Nom du joueur</label>
+        <input class="text-input" id="player-name" name="name" type="text" maxlength="32" placeholder="Ex. Alex Morgan" required autocomplete="off" />
+        <fieldset class="level-fieldset">
+          <legend class="field-label">Niveau initial <span>(1–3)</span></legend>
+          <div class="level-options">
+            <label class="level-option"><input type="radio" name="level" value="1" checked /><span class="level-card"><b>01</b><span>Getting started</span><i>●○○</i></span></label>
+            <label class="level-option"><input type="radio" name="level" value="2" /><span class="level-card"><b>02</b><span>Club regular</span><i>●●○</i></span></label>
+            <label class="level-option"><input type="radio" name="level" value="3" /><span class="level-card"><b>03</b><span>Advanced</span><i>●●●</i></span></label>
+          </div>
+        </fieldset>
+        <button class="button button-primary modal-submit" type="submit">Ajouter à l’équipe <span class="button-arrow">↗</span></button>
+      </form>
+    </dialog>
+
+    <dialog class="modal rankings-modal" id="rankings-dialog">
+      <div class="rankings-dialog-content">
+        <button class="modal-close" type="button" data-close-rankings aria-label="Close">×</button>
+        <div class="section-kicker">THAT’S A WRAP</div>
+        <h2>Final rankings</h2>
+        <p class="modal-intro">A little friendly competition, beautifully played.</p>
+        <div class="rankings-list" id="rankings-list"></div>
+        <div class="ranking-actions">
+          <button class="button button-quiet" id="download-csv" type="button">Download CSV <span class="button-arrow">↓</span></button>
+          <button class="button button-primary" type="button" data-close-rankings>Done <span class="button-arrow">↗</span></button>
+        </div>
+      </div>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
