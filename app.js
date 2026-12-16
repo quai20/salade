@@ -370,7 +370,7 @@ function startNewRound() {
   saveTournament();
   render();
   if (schedule.repeats > 0) {
-    setHint(`Des rencontres ont dû être répétées (${schedule.repeats} paire${schedule.repeats > 1 ? "s" : ""} concernée${schedule.repeats > 1 ? "s" : ""}). Les nouvelles confrontations restent privilégiées.`);
+    setHint(`Des répétitions de partenaire ou d'adversaire ont été nécessaires pour générer ce tour. Désolé !`);
   }
 }
 
