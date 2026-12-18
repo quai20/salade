@@ -41,7 +41,7 @@ button { cursor: pointer; }
 .button-primary { background: var(--green); color: white; box-shadow: 0 5px 12px #245c4320; }
 .button-primary:not(:disabled):hover { background: var(--green-dark); }
 .button-arrow { font-size: 15px; font-weight: 500; line-height: 1; }
-.hero { position: relative; min-height: 315px; overflow: hidden; background: var(--green); border-radius: 10px; padding: 36px 46px 30px; color: white; }
+.hero { position: relative; min-height: 250px; overflow: hidden; background: var(--green); border-radius: 10px; padding: 28px 46px 24px; color: white; }
 .hero::after { position: absolute; content: ""; width: 360px; height: 360px; right: 130px; top: -225px; border: 1px solid #ffffff0f; border-radius: 50%; box-shadow: 0 0 0 38px #ffffff08, 0 0 0 76px #ffffff06; }
 .hero-copy { position: relative; z-index: 1; }
 .eyebrow { display: flex; align-items: center; gap: 9px; color: #bad1c1; font-size: 12px; font-weight: 700; letter-spacing: 1.7px; }
@@ -182,7 +182,7 @@ button { cursor: pointer; }
 .ranking-actions { margin-top: 17px; display: flex; justify-content: space-between; gap: 10px; }
 
 @media (min-width: 1180px) {
-  .hero { min-height: 330px; }
+  .hero { min-height: 260px; }
   .hero-art { right: 13%; transform: scale(1.05); }
 }
 
@@ -226,8 +226,8 @@ button { cursor: pointer; }
   }
   .topbar-right .button svg { width: 14px; height: 14px; }
   .hero {
-    min-height: 264px;
-    padding: 26px 20px;
+    min-height: 220px;
+    padding: 22px 20px;
     border-radius: 8px;
   }
   .hero h1 {
@@ -297,7 +297,7 @@ button { cursor: pointer; }
 
 @media (max-width: 360px) {
   .app-shell { padding: 0 10px; }
-  .hero { min-height: 250px; padding: 23px 16px; }
+  .hero { min-height: 210px; padding: 20px 16px; }
   .hero h1 { max-width: 92%; font-size: 26px; }
   .hero-copy p { max-width: 78%; font-size: 10px; }
   .hero-bottom { left: 16px; gap: 9px; }
