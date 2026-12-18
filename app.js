@@ -6,6 +6,8 @@ const rankingsDialog = document.querySelector("#rankings-dialog");
 const playerForm = document.querySelector("#player-form");
 const playerList = document.querySelector("#player-list");
 const matchesContent = document.querySelector("#matches-content");
+const roundHistory = document.querySelector("#round-history");
+const roundHistoryList = document.querySelector("#round-history-list");
 const newRoundButton = document.querySelector("#new-round-button");
 const roundHint = document.querySelector("#round-hint");
 const exportButton = document.querySelector("#export-button");
@@ -84,7 +86,6 @@ function setHint(message) {
 function recomputePlayerTotals(state = tournament) {
   const playersById = new Map(state.players.map((player) => {
     player.startingLevel ??= player.level;
-    player.level = player.startingLevel;
     player.points = 0;
     return [player.id, player];
   }));
@@ -117,16 +118,54 @@ function renderPlayers() {
   }
   playerList.innerHTML = players.map((player) => {
     const initials = player.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-    const initialLevel = player.startingLevel ?? player.level;
     return `<div class="player-row">
       <div class="player-identity"><span class="avatar" aria-hidden="true">${escapeHtml(initials)}</span><span class="player-name">${escapeHtml(player.name)}</span></div>
-      <div class="player-score"><span class="level-dots" aria-label="Niveau initial ${initialLevel} sur 3">${"●".repeat(initialLevel)}${"○".repeat(3 - initialLevel)}</span><strong>${score(player)}</strong></div>
+      <div class="player-score">
+        <select class="player-level-select" data-player-level="${escapeHtml(player.id)}" aria-label="Niveau de ${escapeHtml(player.name)}">
+          ${[1, 2, 3].map((level) => `<option value="${level}" ${player.level === level ? "selected" : ""}>${level} ${"●".repeat(level)}${"○".repeat(3 - level)}</option>`).join("")}
+        </select>
+        <strong>${score(player)}</strong>
+      </div>
     </div>`;
+  }).join("");
+}
+
+function renderRoundHistory() {
+  roundHistory.hidden = tournament.rounds.length === 0;
+  document.querySelector("#history-round-count").textContent = String(tournament.rounds.length);
+  roundHistoryList.innerHTML = [...tournament.rounds].reverse().map((round) => {
+    const completed = round.matches.filter((match) => match.result).length;
+    const isComplete = completed === round.matches.length;
+    const matchResults = round.matches.map((match, index) => {
+      const teamNames = (team) => team.map((id) => {
+        const player = playerById(id);
+        return escapeHtml(player ? player.name : "Joueur inconnu");
+      }).join(" · ");
+      const scoreA = match.result ? match.result[0] : "—";
+      const scoreB = match.result ? match.result[1] : "—";
+      return `<div class="history-match">
+        <span class="history-match-number">Match ${String(index + 1).padStart(2, "0")}</span>
+        <span class="history-team">${teamNames(match.teamA)} <strong>${scoreA}</strong></span>
+        <span class="history-separator" aria-hidden="true">–</span>
+        <span class="history-team">${teamNames(match.teamB)} <strong>${scoreB}</strong></span>
+      </div>`;
+    }).join("");
+    const byePlayers = round.byes.map(playerById).filter(Boolean);
+    return `<details class="history-round">
+      <summary>
+        <span class="history-round-title">Tour ${String(round.number).padStart(2, "0")}</span>
+        <span class="history-round-status">${isComplete ? "Terminé" : `${completed}/${round.matches.length} matchs saisis`}</span>
+      </summary>
+      <div class="history-round-content">${matchResults}${byePlayers.length
+        ? `<p class="history-byes"><strong>Au repos :</strong> ${byePlayers.map((player) => escapeHtml(player.name)).join(", ")}</p>`
+        : ""}</div>
+    </details>`;
   }).join("");
 }
 
 function render() {
   renderPlayers();
+  renderRoundHistory();
   const round = currentRound();
   const canStartRound = tournament.players.length >= 2;
   exportButton.disabled = tournament.players.length === 0;
@@ -155,8 +194,14 @@ function render() {
       const teamName = teamIndex === 0 ? "A" : "B";
       const names = team.map((id) => playerById(id));
       const ariaNames = names.map((player) => escapeHtml(player.name)).join(" et ");
+      const combinedLevel = names.reduce((total, player) => total + player.level, 0);
+      const maxLevel = names.length * 3;
       return `<div class="team-row ${winner === teamName ? "team-winner" : ""}">
-        <div class="team-names">${names.map((player) => `<span class="team-player">${escapeHtml(player.name)}</span>`).join("")}</div>
+        <div class="team-names">${names.map((player) => `<span class="team-player">${escapeHtml(player.name)}</span>`).join("")}
+          <span class="team-level" aria-label="Niveau combiné ${combinedLevel} sur ${maxLevel}">
+            <strong>${combinedLevel}</strong><span class="team-level-dots" aria-hidden="true">${"●".repeat(combinedLevel)}${"○".repeat(maxLevel - combinedLevel)}</span>
+          </span>
+        </div>
         <input class="team-score-input" type="number" min="0" max="999" step="1" inputmode="numeric" aria-label="Match ${index + 1}, score de ${ariaNames}" data-match="${index}" data-team="${teamName}" value="${recorded ? match.result[teamIndex] : ""}" ${recorded && !editing ? "disabled" : ""} required />
       </div>`;
     };
@@ -190,38 +235,20 @@ function pairKey(firstId, secondId) {
   return [firstId, secondId].sort().join("::");
 }
 
-function canShareMatch(firstId, secondId, usedPairs) {
-  return firstId !== secondId && !usedPairs.has(pairKey(firstId, secondId));
-}
-
-function canPlayTogether(ids, usedPairs) {
-  for (let first = 0; first < ids.length; first += 1) {
-    for (let second = first + 1; second < ids.length; second += 1) {
-      if (!canShareMatch(ids[first], ids[second], usedPairs)) return false;
-    }
-  }
-  return true;
-}
-
-function partnershipOptions(ids, usedPairs, allowRepeats = false) {
+function partnershipOptions(ids) {
   const [a, b, c, d] = ids;
-  const options = [
+  return [
     { teamA: [a, b], teamB: [c, d] },
     { teamA: [a, c], teamB: [b, d] },
     { teamA: [a, d], teamB: [b, c] },
   ];
-  if (allowRepeats) return options;
-  return options.filter(({ teamA, teamB }) => canPlayTogether([...teamA, ...teamB], usedPairs));
 }
 
-function partialMatchOptions(ids, usedPairs, allowRepeats = false) {
+function partialMatchOptions(ids) {
   if (ids.length === 2) {
-    return allowRepeats || canPlayTogether(ids, usedPairs)
-      ? [{ teamA: [ids[0]], teamB: [ids[1]] }]
-      : [];
+    return [{ teamA: [ids[0]], teamB: [ids[1]] }];
   }
   if (ids.length === 3) {
-    if (!allowRepeats && !canPlayTogether(ids, usedPairs)) return [];
     const options = [];
     for (let soloIndex = 0; soloIndex < ids.length; soloIndex += 1) {
       const solo = ids[soloIndex];
@@ -233,10 +260,49 @@ function partialMatchOptions(ids, usedPairs, allowRepeats = false) {
   return [];
 }
 
-function pairingCost(option, playersById) {
-  const teamAScore = option.teamA.reduce((sum, id) => sum + (playersById.get(id).startingLevel ?? playersById.get(id).level), 0);
-  const teamBScore = option.teamB.reduce((sum, id) => sum + (playersById.get(id).startingLevel ?? playersById.get(id).level), 0);
-  return Math.abs(teamAScore - teamBScore);
+function teamLevel(team, playersById) {
+  return team.reduce((sum, id) => {
+    const player = playersById.get(id);
+    return sum + player.level;
+  }, 0);
+}
+
+function pairRepeatCount(ids, pairCounts) {
+  let count = 0;
+  for (let first = 0; first < ids.length; first += 1) {
+    for (let second = first + 1; second < ids.length; second += 1) {
+      count += pairCounts.get(pairKey(ids[first], ids[second])) || 0;
+    }
+  }
+  return count;
+}
+
+function candidateCosts(option, teammateCounts, opponentCounts, playersById) {
+  const teammates = pairRepeatCount(option.teamA, teammateCounts)
+    + pairRepeatCount(option.teamB, teammateCounts);
+  const levelDifference = Math.abs(teamLevel(option.teamA, playersById) - teamLevel(option.teamB, playersById));
+  const levelViolation = Math.max(0, levelDifference - 1);
+  const opponents = option.teamA.reduce((count, firstId) => count + option.teamB.reduce(
+    (teamCount, secondId) => teamCount + (opponentCounts.get(pairKey(firstId, secondId)) || 0),
+    0,
+  ), 0);
+  return { teammates, levelViolation, opponents };
+}
+
+function compareCosts(first, second) {
+  // Keep the comparison order aligned with the tournament priorities.
+  return first.teammates - second.teammates
+    || first.levelViolation - second.levelViolation
+    || first.opponents - second.opponents;
+}
+
+function addTeamPairCounts(counts, team) {
+  for (let first = 0; first < team.length; first += 1) {
+    for (let second = first + 1; second < team.length; second += 1) {
+      const key = pairKey(team[first], team[second]);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  }
 }
 
 function shuffled(values) {
@@ -248,79 +314,94 @@ function shuffled(values) {
   return result;
 }
 
-function repeatedPairCount(ids, usedPairs) {
-  let count = 0;
-  for (let first = 0; first < ids.length; first += 1) {
-    for (let second = first + 1; second < ids.length; second += 1) {
-      if (usedPairs.has(pairKey(ids[first], ids[second]))) count += 1;
-    }
+function combinations(values, size, start = 0, selected = [], result = []) {
+  if (selected.length === size) {
+    result.push([...selected]);
+    return result;
   }
-  return count;
+  for (let index = start; index <= values.length - (size - selected.length); index += 1) {
+    selected.push(values[index]);
+    combinations(values, size, index + 1, selected, result);
+    selected.pop();
+  }
+  return result;
 }
 
-function candidateGroups(remaining, size, usedPairs, playerMap, allowRepeats) {
+function candidateGroups(remaining, size, teammateCounts, opponentCounts, playerMap) {
   const groups = [];
+  const candidateIds = remaining.length <= 12
+    ? combinations(remaining, size)
+    : Array.from({ length: Math.min(150, remaining.length * 5) }, () => shuffled(remaining).slice(0, size));
   const seen = new Set();
-  const samples = remaining.length === size ? 1 : remaining.length <= 12 ? 90 : Math.min(150, remaining.length * 5);
-  for (let sample = 0; sample < samples; sample += 1) {
-    const ids = shuffled(remaining).slice(0, size);
+  for (const ids of candidateIds) {
     const key = [...ids].sort().join("::");
     if (seen.has(key)) continue;
     seen.add(key);
     const options = size === 4
-      ? partnershipOptions(ids, usedPairs, allowRepeats)
-      : partialMatchOptions(ids, usedPairs, allowRepeats);
+      ? partnershipOptions(ids)
+      : partialMatchOptions(ids);
     for (const option of options) {
       groups.push({
         ...option,
-        repeats: repeatedPairCount([...option.teamA, ...option.teamB], usedPairs),
-        cost: pairingCost(option, playerMap),
+        costs: candidateCosts(option, teammateCounts, opponentCounts, playerMap),
       });
     }
   }
   return groups;
 }
 
-function createSchedule(players, previousPairs) {
+function createSchedule(players, teammateCounts, opponentCounts) {
   const playerMap = new Map(players.map((player) => [player.id, player]));
-  const usedPairs = new Set(previousPairs);
   const fullMatchCount = Math.floor(players.length / 4);
   const remainder = players.length % 4;
   const matchSizes = [...(remainder > 1 ? [remainder] : []), ...Array(fullMatchCount).fill(4)];
   let best = null;
 
-  for (const allowRepeats of [false, true]) {
-    for (let attempt = 0; attempt < 220; attempt += 1) {
-      const remaining = shuffled(players.map((player) => player.id));
-      const matches = [];
-      let totalCost = 0;
-      let totalRepeats = 0;
-      for (const size of matchSizes) {
-        const candidates = candidateGroups(remaining, size, usedPairs, playerMap, allowRepeats);
-        if (candidates.length === 0) break;
-        const fewestRepeats = Math.min(...candidates.map((candidate) => candidate.repeats));
-        const preferred = candidates
-          .filter((candidate) => candidate.repeats === fewestRepeats)
-          .sort((a, b) => a.cost - b.cost);
-        const topCount = Math.max(1, Math.ceil(preferred.length * 0.14));
-        const chosen = preferred[Math.floor(Math.random() * topCount)];
-        const selected = new Set([...chosen.teamA, ...chosen.teamB]);
-        for (let index = remaining.length - 1; index >= 0; index -= 1) {
-          if (selected.has(remaining[index])) remaining.splice(index, 1);
-        }
-        matches.push({ teamA: chosen.teamA, teamB: chosen.teamB, result: null });
-        totalCost += chosen.cost;
-        totalRepeats += chosen.repeats;
+  for (let attempt = 0; attempt < 220; attempt += 1) {
+    const remaining = shuffled(players.map((player) => player.id));
+    const matches = [];
+    const costs = { teammates: 0, levelViolation: 0, opponents: 0 };
+    for (const size of matchSizes) {
+      const candidates = candidateGroups(remaining, size, teammateCounts, opponentCounts, playerMap);
+      if (candidates.length === 0) break;
+      candidates.sort((a, b) => compareCosts(a.costs, b.costs));
+      const bestCost = candidates[0].costs;
+      const preferred = candidates.filter((candidate) => compareCosts(candidate.costs, bestCost) === 0);
+      const chosen = preferred[Math.floor(Math.random() * preferred.length)];
+      const selected = new Set([...chosen.teamA, ...chosen.teamB]);
+      for (let index = remaining.length - 1; index >= 0; index -= 1) {
+        if (selected.has(remaining[index])) remaining.splice(index, 1);
       }
-      if (matches.length === matchSizes.length
-        && (!best || totalRepeats < best.repeats || (totalRepeats === best.repeats && totalCost < best.cost))) {
-        best = { matches, byes: remaining, cost: totalCost, repeats: totalRepeats };
-        if (totalRepeats === 0 && totalCost === 0) return best;
-      }
+      matches.push({ teamA: chosen.teamA, teamB: chosen.teamB, result: null });
+      costs.teammates += chosen.costs.teammates;
+      costs.levelViolation += chosen.costs.levelViolation;
+      costs.opponents += chosen.costs.opponents;
     }
-    if (best?.repeats === 0) return best;
+    if (matches.length === matchSizes.length
+      && (!best || compareCosts(costs, best.costs) < 0)) {
+      best = { matches, byes: remaining, costs };
+      if (costs.teammates === 0 && costs.levelViolation === 0 && costs.opponents === 0) return best;
+    }
   }
   return best;
+}
+
+function historicalPairCounts() {
+  const teammateCounts = new Map();
+  const opponentCounts = new Map();
+  for (const round of tournament.rounds) {
+    for (const match of round.matches) {
+      addTeamPairCounts(teammateCounts, match.teamA);
+      addTeamPairCounts(teammateCounts, match.teamB);
+      for (const firstId of match.teamA) {
+        for (const secondId of match.teamB) {
+          const key = pairKey(firstId, secondId);
+          opponentCounts.set(key, (opponentCounts.get(key) || 0) + 1);
+        }
+      }
+    }
+  }
+  return { teammateCounts, opponentCounts };
 }
 
 function startNewRound() {
@@ -338,18 +419,8 @@ function startNewRound() {
     return;
   }
   if (!priorRound) recomputePlayerTotals();
-  const previousPairs = new Set(tournament.partners);
-  for (const round of tournament.rounds) {
-    for (const match of round.matches) {
-      const participants = [...match.teamA, ...match.teamB];
-      for (let first = 0; first < participants.length; first += 1) {
-        for (let second = first + 1; second < participants.length; second += 1) {
-          previousPairs.add(pairKey(participants[first], participants[second]));
-        }
-      }
-    }
-  }
-  const schedule = createSchedule(tournament.players, [...previousPairs]);
+  const { teammateCounts, opponentCounts } = historicalPairCounts();
+  const schedule = createSchedule(tournament.players, teammateCounts, opponentCounts);
   if (!schedule) {
     setHint("Impossible de générer un tour complet. Veuillez réessayer.");
     return;
@@ -369,8 +440,12 @@ function startNewRound() {
   });
   saveTournament();
   render();
-  if (schedule.repeats > 0) {
-    setHint(`Des répétitions de partenaire ou d'adversaire ont été nécessaires pour générer ce tour. Désolé !`);
+  const compromises = [];
+  if (schedule.costs.teammates > 0) compromises.push(`${schedule.costs.teammates} répétition(s) de partenaire`);
+  if (schedule.costs.levelViolation > 0) compromises.push(`${schedule.costs.levelViolation} point(s) d’écart au-delà de 1`);
+  if (schedule.costs.opponents > 0) compromises.push(`${schedule.costs.opponents} répétition(s) d’adversaire`);
+  if (compromises.length > 0) {
+    setHint(`Compromis nécessaires pour ce tour : ${compromises.join(", ")}.`);
   }
 }
 
@@ -444,7 +519,7 @@ function downloadRankings() {
   }
   rankingPlayers.forEach((player, index) => {
     const playerStats = stats.get(player.id);
-    rows.push([index + 1, player.name, player.level, score(player), playerStats.wins, playerStats.losses, playerStats.matches]);
+    rows.push([index + 1, player.name, player.startingLevel ?? player.level, score(player), playerStats.wins, playerStats.losses, playerStats.matches]);
   });
   const csv = rows.map((row) => row.map((field) => `"${String(field).replaceAll('"', '""')}"`).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
@@ -460,6 +535,28 @@ function downloadRankings() {
 document.querySelector("#add-player-open").addEventListener("click", () => playerDialog.showModal());
 document.querySelector("#add-player-row").addEventListener("click", () => playerDialog.showModal());
 document.querySelector("[data-close-player]").addEventListener("click", () => playerDialog.close());
+playerList.addEventListener("change", (event) => {
+  const selector = event.target.closest("[data-player-level]");
+  if (!selector) return;
+  const player = playerById(selector.dataset.playerLevel);
+  const level = Number(selector.value);
+  if (!player || ![1, 2, 3].includes(level)) return;
+  player.level = level;
+  saveTournament();
+  for (const teamRow of matchesContent.querySelectorAll(".team-row")) {
+    const teamLevelDisplay = teamRow.querySelector(".team-level");
+    const scoreInput = teamRow.querySelector(".team-score-input");
+    const teamName = scoreInput?.dataset.team === "A" ? "teamA" : "teamB";
+    const matchIndex = Number(scoreInput?.dataset.match);
+    const match = currentRound()?.matches[matchIndex];
+    if (!teamLevelDisplay || !match || !scoreInput) continue;
+    const team = match[teamName];
+    const total = team.reduce((sum, id) => sum + playerById(id).level, 0);
+    const max = team.length * 3;
+    teamLevelDisplay.setAttribute("aria-label", `Niveau combiné ${total} sur ${max}`);
+    teamLevelDisplay.innerHTML = `<strong>${total}</strong><span class="team-level-dots" aria-hidden="true">${"●".repeat(total)}${"○".repeat(max - total)}</span>`;
+  }
+});
 playerForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const formData = new FormData(playerForm);
